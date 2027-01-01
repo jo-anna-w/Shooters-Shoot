@@ -10,6 +10,15 @@
   .key span { padding: 2px 6px; }
   .g { background: #2e7d4f; color: white; } .y { background: #f2c14e; } .n { background: #e4e4e8; }
   select, input, button { font-size: 16px; padding: 8px; }
+  #search { position: relative; max-width: 340px; margin-bottom: 8px; }
+  #pick { width: 100%; box-sizing: border-box; padding-right: 32px; cursor: pointer; }
+  /* The triangle; clicks pass through it to the search bar */
+  #search::after { content: '▼'; position: absolute; right: 12px; top: 12px;
+                   font-size: 11px; pointer-events: none; }
+  #list { position: absolute; left: 0; right: 0; max-height: 240px; overflow-y: auto;
+          background: white; border: 1px solid #999; border-radius: 4px; z-index: 5; }
+  #list div { padding: 10px; cursor: pointer; }
+  #list div:hover { background: #f2e4cc; }
   svg { width: 100%; max-height: 520px; display: block; margin-top: 10px; }
   .c { text-align: center; font-size: 13px; }
   table { width: 100%; border-collapse: separate; border-spacing: 3px; }
@@ -27,8 +36,11 @@
   <select id="view"><option>All attempts</option><option>Made</option><option>Missed</option></select></label>
 <svg id="court" viewBox="-27 -2 54 51" role="img" aria-label="Shot map"></svg>
 <p class="c">● Made &nbsp; ✕ Missed<br>Free throws are not included.<br>Each dot is one 2026 regular season shot.</p>
-<input id="pick" list="names" placeholder="Player name" autocomplete="off"><datalist id="names"></datalist>
-<button id="guess">Guess</button> <button id="again">New game</button>
+<div id="search">
+  <input id="pick" placeholder="Search for a player" autocomplete="off">
+  <div id="list" hidden></div>
+</div>
+<div><button id="guess">Guess</button> <button id="again">New game</button></div>
 <h4 id="status" aria-live="polite"></h4>
 <div style="overflow-x:auto"><table id="board"></table></div>
 <p class="c">Unofficial fan project by Joanna Wang, not affiliated with the WNBA or ESPN. Data via SportsDataverse (wehoop).</p>
@@ -128,11 +140,31 @@ function guess() {
   else say('Guesses left: ' + (MAX - guesses.length));
 }
 
-players.forEach(p => $('names').appendChild(new Option(p[0])));
+// ---- The dropdown under the search bar ----
+// Shows every name on click, and narrows the list as you type
+function showList(filter) {
+  const text = filter.trim().toLowerCase();
+  $('list').replaceChildren(...players
+    .filter(p => p[0].toLowerCase().includes(text))
+    .map(p => {
+      const item = document.createElement('div');
+      item.textContent = p[0];
+      item.onclick = () => { $('pick').value = p[0]; $('list').hidden = true; };
+      return item;
+    }));
+  $('list').hidden = false;
+}
+$('pick').onfocus = $('pick').onclick = () => showList('');
+$('pick').oninput = () => showList($('pick').value);
+// A click or tap anywhere else closes the list
+document.addEventListener('click', e => { if (!$('search').contains(e.target)) $('list').hidden = true; });
 $('guess').onclick = guess;
 $('again').onclick = newGame;
 $('view').onchange = draw;
-$('pick').onkeydown = e => { if (e.key === 'Enter') guess(); };
+$('pick').onkeydown = e => {
+  if (e.key === 'Enter') { $('list').hidden = true; guess(); }
+  if (e.key === 'Escape' || e.key === 'Tab') $('list').hidden = true;
+};
 
 // Remove the helper that the earlier R version installed in returning visitors' browsers
 navigator.serviceWorker?.getRegistrations().then(list => list
